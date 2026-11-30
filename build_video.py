@@ -12,25 +12,25 @@ Usage:
   python3 build_video.py                  # renders video/malik-36.mp4 from scenes/
   python3 build_video.py --dur 2.0        # 2 seconds per image
   python3 build_video.py --fade 0.5       # 0.5s dissolve between scenes
+  python3 build_video.py --story stories/bishr --out bishr-8.mp4
+      # renders one story folder (its scenes/ + scenes.json) into video/
 
-Needs: ffmpeg + ffprobe on PATH. No API keys, no credits, no sign-in.
+A story folder holds a script (script.md: narration + scene plan) and the
+scenes it uses. Write the script, run the command, get the video.
 """
 import argparse, json, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCENES = os.path.join(HERE, "scenes")
 OUTDIR = os.path.join(HERE, "video")
-CLIPS = os.path.join(HERE, ".clips")
 FPS = 30
 
 
-def load_manifest():
-    path = os.path.join(HERE, "scenes.json")
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
+def load_manifest(manifest_path, scenes_dir):
+    if os.path.exists(manifest_path):
+        with open(manifest_path, encoding="utf-8") as f:
             return json.load(f)
-    # Fallback: every image in scenes/, alphabetical order, default settings.
-    files = sorted(f for f in os.listdir(SCENES)
+    # Fallback: every image in the scenes dir, alphabetical order.
+    files = sorted(f for f in os.listdir(scenes_dir)
                    if f.lower().endswith((".webp", ".jpg", ".jpeg", ".png")))
     return [{"file": f} for f in files]
 
@@ -65,18 +65,30 @@ def main():
     ap.add_argument("--dur", type=float, default=1.5, help="seconds per image")
     ap.add_argument("--fade", type=float, default=0.4, help="dissolve seconds")
     ap.add_argument("--out", default="malik-36.mp4", help="output file name")
+    ap.add_argument("--story", default=None,
+                    help="story folder with scenes/ + scenes.json, e.g. stories/bishr")
     args = ap.parse_args()
 
-    os.makedirs(CLIPS, exist_ok=True)
+    if args.story:
+        story_dir = os.path.join(HERE, args.story)
+        scenes_dir = os.path.join(story_dir, "scenes")
+        manifest_path = os.path.join(story_dir, "scenes.json")
+        clips_dir = os.path.join(HERE, ".clips", os.path.basename(args.story.rstrip("/")))
+    else:
+        scenes_dir = os.path.join(HERE, "scenes")
+        manifest_path = os.path.join(HERE, "scenes.json")
+        clips_dir = os.path.join(HERE, ".clips", "malik")
+
+    os.makedirs(clips_dir, exist_ok=True)
     os.makedirs(OUTDIR, exist_ok=True)
-    manifest = load_manifest()
+    manifest = load_manifest(manifest_path, scenes_dir)
     print(f"{len(manifest)} scenes", flush=True)
 
     motions = ["in", "out", "right", "up"]
     clip_paths = []
     for i, scene in enumerate(manifest):
-        img = os.path.join(SCENES, scene["file"])
-        clip = os.path.join(CLIPS, f"clip-{i+1:02d}.mp4")
+        img = os.path.join(scenes_dir, scene["file"])
+        clip = os.path.join(clips_dir, f"clip-{i+1:02d}.mp4")
         clip_paths.append(clip)
         if os.path.exists(clip):
             continue
