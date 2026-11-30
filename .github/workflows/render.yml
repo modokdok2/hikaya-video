@@ -1,0 +1,24 @@
+name: Render story video
+
+# Renders the video from scenes/ on every push to main and uploads the MP4.
+# Free on GitHub's free tier (Actions minutes included monthly).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Render video
+        run: python3 build_video.py --out malik-36.mp4
+      - name: Upload MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: malik-36-video
+          path: video/malik-36.mp4
+          retention-days: 30
