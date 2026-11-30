@@ -1,3 +1,4 @@
 .clips/
 video/
 __pycache__/
+.frames/
